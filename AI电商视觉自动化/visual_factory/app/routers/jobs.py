@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import GenerationJob, Project
-from app.schemas import JobCreate, JobRead
+from app.schemas import BlenderJobCreate, JobCreate, JobRead
+from app.services.blender_pipeline import create_blender_jobs, get_methodology
 from app.services.job_service import create_jobs, run_job, select_candidate
 
 router = APIRouter(prefix="/api", tags=["jobs"])
@@ -34,5 +35,18 @@ def run(job_id: str, db: Session = Depends(get_db)):
 def select(job_id: str, candidate_path: str, db: Session = Depends(get_db)):
     try:
         return select_candidate(db, job_id, candidate_path)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.get("/projects/{project_id}/blender-methodology")
+def blender_methodology(project_id: str):
+    return get_methodology()
+
+
+@router.post("/projects/{project_id}/blender-jobs", response_model=list[JobRead])
+def blender_jobs(project_id: str, payload: BlenderJobCreate, db: Session = Depends(get_db)):
+    try:
+        return create_blender_jobs(db, project_id, payload)
     except ValueError as exc:
         raise HTTPException(400, str(exc))

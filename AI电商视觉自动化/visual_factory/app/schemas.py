@@ -171,3 +171,23 @@ class ScheduleCreate(BaseModel):
     cron: str = "0 9 * * 1"
     competitor_ids: list[str] = Field(default_factory=list)
     enabled: bool = True
+
+
+class BlenderOutput(BaseModel):
+    name: str
+    asset_type: str = "transparent_product"
+    width: int = 800
+    height: int = 800
+    samples: int = 64
+    camera: str = ""
+    engine: str = "CYCLES"
+
+
+class BlenderJobCreate(BaseModel):
+    image_spec_ids: list[str] = Field(default_factory=list)
+    generator: str = "blender_render"
+    template_path: str = ""
+    model_path: str = ""
+    render_script_path: str = ""
+    outputs: list[BlenderOutput] = Field(default_factory=list)
+    notes: str = ""

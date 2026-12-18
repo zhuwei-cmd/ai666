@@ -39,7 +39,7 @@ python run.py
 
 访问 `http://127.0.0.1:8000`。
 
-## 3. 配置现有生图工具
+## 3. 配置现有生图工具与 Blender 方法论
 
 编辑 `config/generators.json`。
 
@@ -79,6 +79,42 @@ API 请求包含：`job_id`、`prompt`、`negative_prompt`、`reference_assets`�
 配置 `base_url` 与 `workflow_path`。在工作流中指定提示词节点 ID，通过任务参数 `prompt_node_id` 与 `negative_node_id` 注入。
 
 ComfyUI 当前适配器负责提交工作流；批量生产时建议再增加 history/output 文件回收适配器。
+
+### Blender
+
+Blender 在系统中承担确定性 3D 资产生产，不替代 AI 场景探索。程序已加入 Blender 方法论：
+
+1. 模型接入。
+2. 几何整理。
+3. PBR 材质制作。
+4. 相机与灯光模板。
+5. 渲染预设。
+6. 资产质检。
+7. 资产入库与复用。
+
+配置 `config/generators.json`：
+
+```json
+"blender_render": {
+  "type": "blender",
+  "executable": "blender",
+  "template_path": "D:/templates/product_scene.blend",
+  "render_script_path": "./scripts/blender_render_template.py",
+  "timeout": 1800
+}
+```
+
+可通过界面或 API 创建 Blender 渲染任务，输出类型包括：
+
+- `transparent_product`：透明底产品渲染。
+- `multi_angle`：多角度渲染。
+- `turntable`：转台序列。
+- `exploded_view`：结构爆炸图。
+- `material_detail`：材质特写。
+- `packaging`：包装与礼盒渲染。
+- `scene_prop`：3D 道具与场景块。
+
+Blender 渲染结果进入候选库，可继续参与质检、真实产品合成和平台导出。最终产品结构以 Blender 标准化资产或实拍图为准，AI 只负责场景、氛围和构图候选。
 
 ## 4. 平台规格
 
@@ -134,5 +170,6 @@ POST /api/projects/{project_id}/learning-report
 5. 生成视觉 Brief 与 8 张图片规格。
 6. 使用 Mock 跑通任务链路。
 7. 切换到真实 CLI/HTTP 生成器。
-8. 选择候选，合成真实产品，导出平台文件。
-9. 人工审核后上架。
+8. 如需 3D 资产，配置 Blender 模板并创建透明底、多角度、爆炸图或包装渲染任务。
+9. 选择候选，合成真实产品，导出平台文件。
+10. 人工审核后上架。

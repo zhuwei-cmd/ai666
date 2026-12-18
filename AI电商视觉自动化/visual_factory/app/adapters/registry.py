@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from app.adapters.base import GenerationRequest, GenerationResult, ImageGeneratorAdapter
+from app.adapters.blender_adapter import BlenderAdapter
 from app.adapters.cli_adapter import CliAdapter
 from app.adapters.comfyui_adapter import ComfyUiAdapter
 from app.adapters.http_adapter import HttpAdapter
@@ -33,6 +34,8 @@ class GeneratorRegistry:
                 self.generators[name] = HttpAdapter(name, item)
             elif kind == "comfyui":
                 self.generators[name] = ComfyUiAdapter(name, item)
+            elif kind == "blender":
+                self.generators[name] = BlenderAdapter(name, item)
 
     def get(self, name: str | None = None) -> ImageGeneratorAdapter:
         key = name or self.default_name

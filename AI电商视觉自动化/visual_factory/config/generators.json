@@ -33,6 +33,14 @@
       "base_url": "http://127.0.0.1:8188",
       "workflow_path": "",
       "timeout": 600
+    },
+    "blender_render": {
+      "type": "blender",
+      "description": "调用Blender模板进行确定性3D资产渲染",
+      "executable": "blender",
+      "template_path": "",
+      "render_script_path": "./scripts/blender_render_template.py",
+      "timeout": 1800
     }
   }
 }

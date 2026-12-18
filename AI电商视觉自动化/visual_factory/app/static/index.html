@@ -99,6 +99,16 @@
         <div class="row"><select id="generator"><option value="mock">Mock 占位生成器</option></select><button id="createJobs" class="secondary">创建生成任务</button></div>
         <div id="jobList" class="list" style="margin-top:12px"><div class="empty">暂无任务</div></div>
       </section>
+
+      <section class="card">
+        <h2>5. Blender 3D 资产流程</h2>
+        <div class="muted">Blender 负责确定性 3D 资产，AI 负责探索性场景，真实产品资产负责终稿保真。</div>
+        <pre id="blenderMethodology">加载中…</pre>
+        <label>Blender 模板路径（.blend）</label><input id="blenderTemplate" placeholder="D:/templates/product_scene.blend" />
+        <label>产品模型路径（可选）</label><input id="blenderModel" placeholder="D:/models/product.blend" />
+        <label>输出预设（JSON）</label><textarea id="blenderOutputs">[{"name":"透明底主图","asset_type":"transparent_product","width":800,"height":800,"samples":64,"camera":"","engine":"CYCLES"}]</textarea>
+        <div class="row" style="margin-top:10px"><button id="createBlenderJobs" class="secondary">创建 Blender 渲染任务</button></div>
+      </section>
     </section>
   </main>
   <script>
@@ -132,7 +142,7 @@
       $('projectStatus').className = 'status ' + project.status;
       $('projectDetail').textContent = `平台：${project.platform || '未设置'}｜目标：${project.goal || '未设置'}｜品类：${project.category || '未设置'}`;
       await loadProjects();
-      await Promise.all([loadAssets(), loadCompetitors(), loadInsights(), loadJobs()]);
+      await Promise.all([loadAssets(), loadCompetitors(), loadInsights(), loadJobs(), loadBlenderMethodology()]);
     }
 
     async function loadAssets() {
@@ -172,6 +182,23 @@
         await loadJobs();
       });
     }
+
+    async function loadBlenderMethodology() {
+      if (!currentProjectId) return;
+      const data = await api(`/api/projects/${currentProjectId}/blender-methodology`);
+      $('blenderMethodology').textContent = data.pipeline_stages.map(s => `${s.stage}. ${s.name} → ${s.output}｜${s.check}`).join('\n');
+    }
+
+    $('createBlenderJobs').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      let outputs;
+      try { outputs = JSON.parse($('blenderOutputs').value || '[]'); } catch { alert('输出预设 JSON 格式不正确'); return; }
+      await api(`/api/projects/${currentProjectId}/blender-jobs`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        generator:'blender_render', template_path:$('blenderTemplate').value, model_path:$('blenderModel').value,
+        render_script_path:'./scripts/blender_render_template.py', outputs
+      })});
+      await loadJobs();
+    };
 
     $('createProject').onclick = async () => {
       let facts = {};
