@@ -1,0 +1,38 @@
+{
+  "default": "mock",
+  "generators": {
+    "mock": {
+      "type": "mock",
+      "description": "用于跑通流程的占位生成器，不调用外部模型"
+    },
+    "local_cli": {
+      "type": "cli",
+      "description": "调用现有命令行生图程序",
+      "command": ["python", "generate.py"],
+      "args": [
+        "--prompt", "{prompt}",
+        "--negative-prompt", "{negative_prompt}",
+        "--output-dir", "{output_dir}",
+        "--width", "{width}",
+        "--height", "{height}",
+        "--count", "{count}"
+      ],
+      "timeout": 600
+    },
+    "http_image_api": {
+      "type": "http",
+      "description": "调用HTTP图像生成API",
+      "url": "http://127.0.0.1:9000/generate",
+      "method": "POST",
+      "headers": {},
+      "timeout": 600
+    },
+    "comfyui": {
+      "type": "comfyui",
+      "description": "调用ComfyUI工作流",
+      "base_url": "http://127.0.0.1:8188",
+      "workflow_path": "",
+      "timeout": 600
+    }
+  }
+}

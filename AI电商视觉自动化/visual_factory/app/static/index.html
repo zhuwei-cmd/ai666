@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Visual Factory</title>
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --text:#172033; --muted:#687386; --line:#dce2ec; --primary:#4f46e5; --primary-soft:#eef2ff; --success:#15803d; --warning:#b45309; --danger:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:20px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+    header h1 { margin:0; font-size:20px; font-weight:600; }
+    header span { color:var(--muted); font-size:13px; }
+    main { max-width:1280px; margin:0 auto; padding:24px; display:grid; grid-template-columns:320px 1fr; gap:20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+    .card h2 { margin:0 0 14px; font-size:15px; font-weight:600; }
+    .card h3 { margin:16px 0 8px; font-size:13px; color:var(--muted); font-weight:500; }
+    label { display:block; margin:10px 0 5px; font-size:12px; color:var(--muted); }
+    input, textarea, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:13px; background:#fff; color:var(--text); }
+    textarea { min-height:74px; resize:vertical; }
+    button { border:0; border-radius:8px; padding:9px 12px; background:var(--primary); color:#fff; cursor:pointer; font:inherit; font-size:13px; }
+    button.secondary { background:var(--primary-soft); color:var(--primary); }
+    button.ghost { background:#f1f5f9; color:#334155; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; }
+    .list { display:flex; flex-direction:column; gap:8px; }
+    .item { border:1px solid var(--line); border-radius:10px; padding:10px; cursor:pointer; }
+    .item.active { border-color:var(--primary); background:var(--primary-soft); }
+    .item strong { display:block; font-size:13px; font-weight:500; }
+    .item small { color:var(--muted); }
+    .status { display:inline-block; padding:2px 7px; border-radius:999px; background:#f1f5f9; color:#475569; font-size:11px; }
+    .status.completed, .status.selected, .status.collected { background:#dcfce7; color:var(--success); }
+    .status.failed, .status.needs_manual { background:#fee2e2; color:var(--danger); }
+    .status.queued, .status.running, .status.submitted_external { background:#fef3c7; color:var(--warning); }
+    pre { white-space:pre-wrap; word-break:break-word; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:12px; max-height:260px; overflow:auto; }
+    .muted { color:var(--muted); font-size:12px; line-height:1.6; }
+    .empty { padding:24px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:10px; }
+    .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+    .toolbar h2 { margin:0; }
+    @media (max-width:900px) { main { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>AI Visual Factory</h1><div class="muted">真实产品资产 · 竞品情报 · 可控生成 · 人工审核</div></div>
+    <span id="health">连接中…</span>
+  </header>
+  <main>
+    <aside>
+      <section class="card">
+        <h2>新建项目</h2>
+        <label>产品名称</label><input id="projectName" placeholder="例如：儿童保温杯" />
+        <label>品类</label><input id="projectCategory" placeholder="例如：儿童水具" />
+        <label>目标平台</label><input id="projectPlatform" placeholder="例如：淘宝" />
+        <label>项目目标</label><textarea id="projectGoal" placeholder="例如：提升主图点击与详情页转化"></textarea>
+        <label>产品事实（JSON）</label><textarea id="projectFacts">{"材质":"316不锈钢","适用年龄":"学龄前儿童","场景":["室内","户外"]}</textarea>
+        <div class="row" style="margin-top:12px"><button id="createProject">创建项目</button></div>
+      </section>
+      <section class="card">
+        <h2>项目列表</h2>
+        <div id="projectList" class="list"><div class="empty">暂无项目</div></div>
+      </section>
+    </aside>
+    <section>
+      <section class="card">
+        <div class="toolbar"><h2 id="projectTitle">请选择项目</h2><span id="projectStatus" class="status">draft</span></div>
+        <div id="projectDetail" class="muted">创建或选择一个项目后开始。</div>
+      </section>
+
+      <section class="card">
+        <h2>1. 产品资产</h2>
+        <div class="row">
+          <select id="assetKind"><option value="hero">主图</option><option value="reference">角度参考</option><option value="detail">细节</option><option value="packaging">包装</option></select>
+          <input id="assetFile" type="file" multiple />
+          <button id="uploadAssets" class="secondary">上传资产</button>
+        </div>
+        <div id="assetList" class="muted" style="margin-top:10px">暂无资产</div>
+      </section>
+
+      <section class="card">
+        <h2>2. 竞品情报</h2>
+        <label>竞品链接</label><input id="competitorUrl" placeholder="https://..." />
+        <label>竞品名称 / 平台</label><div class="row"><input id="competitorName" placeholder="名称" /><input id="competitorPlatform" placeholder="平台" /></div>
+        <div class="row" style="margin-top:10px"><button id="addCompetitor" class="secondary">添加竞品</button></div>
+        <h3>竞品列表</h3><div id="competitorList" class="muted">暂无竞品</div>
+        <h3>手动补充截图</h3><input id="snapshotFiles" type="file" multiple />
+        <div class="row" style="margin-top:8px"><button id="uploadSnapshot" class="ghost">补充到第一个待处理竞品</button><button id="analyzeCompetitors" class="secondary">提炼竞品洞察</button></div>
+        <h3>洞察结果</h3><pre id="insightOutput">暂无洞察</pre>
+      </section>
+
+      <section class="card">
+        <h2>3. 策略与图片角色</h2>
+        <div class="row"><button id="generateBrief">生成视觉 Brief 与 8 张图片规格</button></div>
+        <pre id="briefOutput">尚未生成</pre>
+      </section>
+
+      <section class="card">
+        <h2>4. 生成任务</h2>
+        <div class="row"><select id="generator"><option value="mock">Mock 占位生成器</option></select><button id="createJobs" class="secondary">创建生成任务</button></div>
+        <div id="jobList" class="list" style="margin-top:12px"><div class="empty">暂无任务</div></div>
+      </section>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let projects = [];
+    let currentProjectId = null;
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, options);
+      const text = await response.text();
+      let data;
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+      if (!response.ok) throw new Error(data.detail || JSON.stringify(data));
+      return data;
+    }
+
+    async function loadProjects() {
+      projects = await api('/api/projects');
+      $('projectList').innerHTML = projects.length ? projects.map(p => `
+        <div class="item ${p.id === currentProjectId ? 'active' : ''}" data-id="${p.id}">
+          <strong>${p.name}</strong><small>${p.category || '未分类'} · ${p.platform || '未选平台'}</small>
+        </div>`).join('') : '<div class="empty">暂无项目</div>';
+      document.querySelectorAll('.item[data-id]').forEach(el => el.onclick = () => selectProject(el.dataset.id));
+    }
+
+    async function selectProject(id) {
+      currentProjectId = id;
+      const project = projects.find(p => p.id === id);
+      $('projectTitle').textContent = project.name;
+      $('projectStatus').textContent = project.status;
+      $('projectStatus').className = 'status ' + project.status;
+      $('projectDetail').textContent = `平台：${project.platform || '未设置'}｜目标：${project.goal || '未设置'}｜品类：${project.category || '未设置'}`;
+      await loadProjects();
+      await Promise.all([loadAssets(), loadCompetitors(), loadInsights(), loadJobs()]);
+    }
+
+    async function loadAssets() {
+      if (!currentProjectId) return;
+      const assets = await api(`/api/projects/${currentProjectId}/assets`);
+      $('assetList').textContent = assets.length ? assets.map(a => `${a.filename}（${a.kind}${a.width ? `，${a.width}x${a.height}` : ''}）`).join('、') : '暂无资产';
+    }
+
+    async function loadCompetitors() {
+      if (!currentProjectId) return;
+      const items = await api(`/api/projects/${currentProjectId}/competitors`);
+      $('competitorList').innerHTML = items.length ? items.map(c => `
+        <div class="item"><strong>${c.name || c.url}</strong><small>${c.platform || ''}</small>
+        <div class="row" style="margin-top:8px"><span class="status ${c.status}">${c.status}</span><button class="ghost" data-collect="${c.id}">采集公开页面</button></div></div>`).join('') : '暂无竞品';
+      document.querySelectorAll('[data-collect]').forEach(el => el.onclick = async () => {
+        await api(`/api/competitors/${el.dataset.collect}/collect`, { method:'POST' });
+        await loadCompetitors();
+      });
+    }
+
+    async function loadInsights() {
+      if (!currentProjectId) return;
+      const items = await api(`/api/projects/${currentProjectId}/insights`);
+      $('insightOutput').textContent = items.length ? items.map(i => `[${i.category}] ${i.title}\n${i.detail}`).join('\n\n') : '暂无洞察';
+    }
+
+    async function loadJobs() {
+      if (!currentProjectId) return;
+      const jobs = await api(`/api/projects/${currentProjectId}/jobs`);
+      $('jobList').innerHTML = jobs.length ? jobs.map(j => `
+        <div class="item"><div class="row" style="justify-content:space-between"><strong>${j.id}</strong><span class="status ${j.status}">${j.status}</span></div>
+        <small>${j.generator}｜候选 ${j.candidate_paths.length} 张</small>
+        <div class="row" style="margin-top:8px"><button class="secondary" data-run="${j.id}">运行</button></div>
+        ${j.error ? `<pre>${j.error}</pre>` : ''}</div>`).join('') : '<div class="empty">暂无任务</div>';
+      document.querySelectorAll('[data-run]').forEach(el => el.onclick = async () => {
+        await api(`/api/jobs/${el.dataset.run}/run`, { method:'POST' });
+        await loadJobs();
+      });
+    }
+
+    $('createProject').onclick = async () => {
+      let facts = {};
+      try { facts = JSON.parse($('projectFacts').value || '{}'); } catch { alert('产品事实 JSON 格式不正确'); return; }
+      const project = await api('/api/projects', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        name:$('projectName').value, category:$('projectCategory').value, platform:$('projectPlatform').value,
+        goal:$('projectGoal').value, product_facts:facts
+      })});
+      currentProjectId = project.id;
+      await loadProjects();
+      await selectProject(project.id);
+    };
+
+    $('uploadAssets').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      const form = new FormData();
+      for (const file of $('assetFile').files) form.append('file', file);
+      form.append('kind', $('assetKind').value);
+      await api(`/api/projects/${currentProjectId}/assets`, { method:'POST', body:form });
+      await loadAssets();
+    };
+
+    $('addCompetitor').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      await api(`/api/projects/${currentProjectId}/competitors`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        url:$('competitorUrl').value, name:$('competitorName').value, platform:$('competitorPlatform').value
+      })});
+      await loadCompetitors();
+    };
+
+    $('uploadSnapshot').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      const items = await api(`/api/projects/${currentProjectId}/competitors`);
+      const target = items.find(c => c.status !== 'collected') || items[0];
+      if (!target) return alert('请先添加竞品');
+      const form = new FormData();
+      for (const file of $('snapshotFiles').files) form.append('files', file);
+      await api(`/api/competitors/${target.id}/manual-snapshot`, { method:'POST', body:form });
+      await loadCompetitors();
+    };
+
+    $('analyzeCompetitors').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      await api(`/api/projects/${currentProjectId}/analyze-competitors`, { method:'POST' });
+      await loadInsights();
+    };
+
+    $('generateBrief').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      const result = await api(`/api/projects/${currentProjectId}/brief`, { method:'POST' });
+      $('briefOutput').textContent = `已生成：${result.brief_path}\n图片规格：${result.image_spec_count} 张`;
+      await selectProject(currentProjectId);
+    };
+
+    $('createJobs').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      await api(`/api/projects/${currentProjectId}/jobs`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        generator:$('generator').value, count:2, mode:'image_to_image'
+      })});
+      await loadJobs();
+    };
+
+    async function init() {
+      try {
+        await api('/api/system/health');
+        $('health').textContent = '服务正常';
+        const config = await api('/api/system/generators');
+        $('generator').innerHTML = config.generators.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
+        await loadProjects();
+      } catch (error) {
+        $('health').textContent = '服务异常';
+        alert(error.message);
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
