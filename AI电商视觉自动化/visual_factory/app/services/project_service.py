@@ -19,6 +19,7 @@ def create_project(db: Session, payload: ProjectCreate) -> Project:
         product_facts=payload.product_facts,
         brand_assets=payload.brand_assets,
         output_specs=payload.output_specs,
+        competitor_criteria=payload.competitor_criteria,
     )
     db.add(project)
     db.commit()
@@ -54,6 +55,7 @@ def add_review(db: Session, project_id: str, payload: ReviewCreate) -> Review:
         target_type=payload.target_type,
         target_id=payload.target_id,
         reviewer=payload.reviewer,
+        gate=payload.gate,
         decision=payload.decision,
         notes=payload.notes,
     )

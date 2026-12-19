@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 
-from app.models import Insight, Metric, Project
+from app.models import Insight, Metric, Project, RuleValidation, VisualRule
 from app.services.ids import new_id
+from app.services.rule_service import validate_rules
 
 
 def generate_learning_report(db: Session, project_id: str) -> dict:
@@ -61,3 +62,36 @@ def generate_learning_report(db: Session, project_id: str) -> dict:
         "return_rate": round(return_rate, 6),
         "revenue": revenue,
     }
+
+
+def run_rule_learning(db: Session, project_id: str) -> dict:
+    """完整的学习闭环：回流验证规则 → 汇总哪些规则被数据证实。
+
+    这是"自学习"名副其实的部分：先把指标归因到规则，再据结果
+    更新规则状态，最后沉淀出可复用与待淘汰的规则清单。
+    """
+    validations = validate_rules(db, project_id)
+    rules = db.query(VisualRule).filter(VisualRule.project_id == project_id).all()
+    validated = [item for item in rules if item.status == "validated"]
+    rejected = [item for item in rules if item.status == "rejected"]
+    pending = [item for item in rules if item.status == "hypothesis"]
+
+    summary = {
+        "project_id": project_id,
+        "validation_count": len(validations),
+        "rule_status": {
+            "validated": len(validated),
+            "rejected": len(rejected),
+            "hypothesis": len(pending),
+        },
+        "reusable_rules": [
+            {"id": item.id, "statement": item.statement, "confidence": item.confidence}
+            for item in validated
+        ],
+        "rejected_rules": [{"id": item.id, "statement": item.statement} for item in rejected],
+        "verdicts": [
+            {"rule_id": item.rule_id, "verdict": item.verdict, "detail": item.detail}
+            for item in validations
+        ],
+    }
+    return summary

@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import Base, engine
-from app.routers import competitors, jobs, learning, projects, system
+from app.routers import competitors, jobs, learning, projects, rules, system
 
 
 def create_app() -> FastAPI:
@@ -23,6 +23,7 @@ def create_app() -> FastAPI:
     app.include_router(projects.router)
     app.include_router(competitors.router)
     app.include_router(jobs.router)
+    app.include_router(rules.router)
     app.include_router(learning.router)
 
     static_dir = Path(__file__).parent / "static"

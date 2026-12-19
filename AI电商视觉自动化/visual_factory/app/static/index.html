@@ -32,6 +32,10 @@
     .status.completed, .status.selected, .status.collected { background:#dcfce7; color:var(--success); }
     .status.failed, .status.needs_manual { background:#fee2e2; color:var(--danger); }
     .status.queued, .status.running, .status.submitted_external { background:#fef3c7; color:var(--warning); }
+    .status.hypothesis { background:#fef3c7; color:var(--warning); }
+    .status.validated { background:#dcfce7; color:var(--success); }
+    .status.rejected { background:#fee2e2; color:var(--danger); }
+    .status.inconclusive { background:#f1f5f9; color:#475569; }
     pre { white-space:pre-wrap; word-break:break-word; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:12px; max-height:260px; overflow:auto; }
     .muted { color:var(--muted); font-size:12px; line-height:1.6; }
     .empty { padding:24px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:10px; }
@@ -82,6 +86,9 @@
         <label>竞品链接</label><input id="competitorUrl" placeholder="https://..." />
         <label>竞品名称 / 平台</label><div class="row"><input id="competitorName" placeholder="名称" /><input id="competitorPlatform" placeholder="平台" /></div>
         <div class="row" style="margin-top:10px"><button id="addCompetitor" class="secondary">添加竞品</button></div>
+        <h3>竞品选择规则（由人定义，系统按规则采集）</h3>
+        <textarea id="competitorCriteria">{"层级":["头部","同价位","差异化","差评较多"],"平台":[],"价位带":"","关键词":[]}</textarea>
+        <div class="row" style="margin-top:8px"><button id="saveCompetitorCriteria" class="ghost">保存选择规则</button></div>
         <h3>竞品列表</h3><div id="competitorList" class="muted">暂无竞品</div>
         <h3>手动补充截图</h3><input id="snapshotFiles" type="file" multiple />
         <div class="row" style="margin-top:8px"><button id="uploadSnapshot" class="ghost">补充到第一个待处理竞品</button><button id="analyzeCompetitors" class="secondary">提炼竞品洞察</button></div>
@@ -101,7 +108,29 @@
       </section>
 
       <section class="card">
-        <h2>5. Blender 3D 资产流程</h2>
+        <h2>5. 视觉规则库与数据回流验证</h2>
+        <div class="muted">竞品洞察先转成"待验证假设"，应用到图片任务后，用上架数据回流验证；只有被数据证实的规则才升级为可复用模板。</div>
+        <div class="row" style="margin-top:10px">
+          <button id="generateRules" class="secondary">从洞察生成规则假设</button>
+          <button id="applyRules" class="ghost">应用规则到全部图片</button>
+        </div>
+        <h3>规则清单</h3><div id="ruleList" class="list"><div class="empty">暂无规则</div></div>
+        <h3>回流指标录入（关联规则）</h3>
+        <div class="row">
+          <input id="metricImpressions" type="number" placeholder="曝光" style="width:24%" />
+          <input id="metricClicks" type="number" placeholder="点击" style="width:24%" />
+          <input id="metricConversions" type="number" placeholder="转化" style="width:24%" />
+          <select id="metricRule" style="width:26%"><option value="">关联规则（可选）</option></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="addMetric" class="ghost">录入指标</button>
+          <button id="validateRules" class="secondary">回流验证并更新规则</button>
+        </div>
+        <pre id="validationOutput">尚未验证</pre>
+      </section>
+
+      <section class="card">
+        <h2>6. Blender 3D 资产流程</h2>
         <div class="muted">Blender 负责确定性 3D 资产，AI 负责探索性场景，真实产品资产负责终稿保真。</div>
         <pre id="blenderMethodology">加载中…</pre>
         <label>Blender 模板路径（.blend）</label><input id="blenderTemplate" placeholder="D:/templates/product_scene.blend" />
@@ -142,7 +171,7 @@
       $('projectStatus').className = 'status ' + project.status;
       $('projectDetail').textContent = `平台：${project.platform || '未设置'}｜目标：${project.goal || '未设置'}｜品类：${project.category || '未设置'}`;
       await loadProjects();
-      await Promise.all([loadAssets(), loadCompetitors(), loadInsights(), loadJobs(), loadBlenderMethodology()]);
+      await Promise.all([loadAssets(), loadCompetitors(), loadInsights(), loadJobs(), loadRules(), loadCompetitorCriteria(), loadBlenderMethodology()]);
     }
 
     async function loadAssets() {
@@ -183,6 +212,33 @@
       });
     }
 
+    async function loadRules() {
+      if (!currentProjectId) return;
+      const rules = await api(`/api/projects/${currentProjectId}/rules`);
+      $('ruleList').innerHTML = rules.length ? rules.map(r => {
+        const check = `<input type="checkbox" data-rule="${r.id}" style="width:auto" />`;
+        return `<div class="item"><div class="row" style="justify-content:space-between"><strong>${check} ${r.code} ${r.statement}</strong><span class="status ${r.status}">${r.status}</span></div>
+        <small>${r.layer}｜置信度 ${r.confidence}｜${r.rationale || '无依据说明'}</small></div>`;
+      }).join('') : '<div class="empty">暂无规则，先从洞察生成</div>';
+      const options = rules.map(r => `<option value="${r.id}">${r.code} ${r.statement.slice(0,10)}</option>`).join('');
+      $('metricRule').innerHTML = '<option value="">关联规则（可选）</option>' + options;
+      await loadValidations();
+    }
+
+    async function loadValidations() {
+      if (!currentProjectId) return;
+      const items = await api(`/api/projects/${currentProjectId}/rules/validations`);
+      $('validationOutput').textContent = items.length ? items.map(v => `[${v.verdict}] 样本${v.sample_size}\n${v.detail}`).join('\n\n') : '尚未验证';
+    }
+
+    async function loadCompetitorCriteria() {
+      if (!currentProjectId) return;
+      const project = await api(`/api/projects/${currentProjectId}`);
+      if (project.competitor_criteria && Object.keys(project.competitor_criteria).length) {
+        $('competitorCriteria').value = JSON.stringify(project.competitor_criteria);
+      }
+    }
+
     async function loadBlenderMethodology() {
       if (!currentProjectId) return;
       const data = await api(`/api/projects/${currentProjectId}/blender-methodology`);
@@ -203,9 +259,11 @@
     $('createProject').onclick = async () => {
       let facts = {};
       try { facts = JSON.parse($('projectFacts').value || '{}'); } catch { alert('产品事实 JSON 格式不正确'); return; }
+      let criteria = {};
+      try { criteria = JSON.parse($('competitorCriteria').value || '{}'); } catch { criteria = {}; }
       const project = await api('/api/projects', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
         name:$('projectName').value, category:$('projectCategory').value, platform:$('projectPlatform').value,
-        goal:$('projectGoal').value, product_facts:facts
+        goal:$('projectGoal').value, product_facts:facts, competitor_criteria:criteria
       })});
       currentProjectId = project.id;
       await loadProjects();
@@ -259,6 +317,51 @@
         generator:$('generator').value, count:2, mode:'image_to_image'
       })});
       await loadJobs();
+    };
+
+    $('saveCompetitorCriteria').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      let criteria;
+      try { criteria = JSON.parse($('competitorCriteria').value || '{}'); } catch { alert('选择规则 JSON 格式不正确'); return; }
+      await api(`/api/projects/${currentProjectId}/competitor-criteria`, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({criteria}) });
+      alert('竞品选择规则已保存');
+    };
+
+    $('generateRules').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      try {
+        const rules = await api(`/api/projects/${currentProjectId}/rules/generate`, { method:'POST' });
+        await loadRules();
+        alert('已生成 ' + rules.length + ' 条待验证规则');
+      } catch (error) { alert(error.message); }
+    };
+
+    $('applyRules').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      const selected = Array.from(document.querySelectorAll('[data-rule]:checked')).map(el => el.dataset.rule);
+      if (!selected.length) return alert('请先勾选要应用的规则');
+      const result = await api(`/api/projects/${currentProjectId}/rules/apply`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rule_ids:selected}) });
+      alert('已应用 ' + result.applied_count + ' 条规则记录');
+    };
+
+    $('addMetric').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      const ruleId = $('metricRule').value;
+      await api(`/api/projects/${currentProjectId}/metrics`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        impressions:Number($('metricImpressions').value || 0), clicks:Number($('metricClicks').value || 0),
+        conversions:Number($('metricConversions').value || 0), rule_ids:ruleId ? [ruleId] : []
+      })});
+      $('metricImpressions').value=''; $('metricClicks').value=''; $('metricConversions').value='';
+      alert('指标已录入');
+    };
+
+    $('validateRules').onclick = async () => {
+      if (!currentProjectId) return alert('请先选择项目');
+      try {
+        const result = await api(`/api/projects/${currentProjectId}/rules/validate`, { method:'POST' });
+        $('validationOutput').textContent = JSON.stringify(result, null, 2);
+        await loadRules();
+      } catch (error) { alert(error.message); }
     };
 
     async function init() {

@@ -19,6 +19,7 @@ class Project(Base):
     product_facts: Mapped[dict] = mapped_column(JSON, default=dict)
     brand_assets: Mapped[dict] = mapped_column(JSON, default=dict)
     output_specs: Mapped[dict] = mapped_column(JSON, default=dict)
+    competitor_criteria: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -27,6 +28,8 @@ class Project(Base):
     image_specs: Mapped[list["ImageSpec"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     jobs: Mapped[list["GenerationJob"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     insights: Mapped[list["Insight"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    rules: Mapped[list["VisualRule"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    metrics: Mapped[list["Metric"]] = relationship(back_populates="project", cascade="all, delete-orphan")
 
 
 class Asset(Base):
@@ -157,6 +160,7 @@ class Review(Base):
     target_type: Mapped[str] = mapped_column(String(40), nullable=False)
     target_id: Mapped[str] = mapped_column(String(80), nullable=False)
     reviewer: Mapped[str] = mapped_column(String(120), default="")
+    gate: Mapped[str] = mapped_column(String(40), default="")
     decision: Mapped[str] = mapped_column(String(40), nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -176,7 +180,65 @@ class Metric(Base):
     cart_adds: Mapped[int] = mapped_column(Integer, default=0)
     revenue: Mapped[float] = mapped_column(Float, default=0.0)
     returns: Mapped[int] = mapped_column(Integer, default=0)
+    rule_ids: Mapped[list] = mapped_column(JSON, default=list)
     notes: Mapped[str] = mapped_column(Text, default="")
+
+    project: Mapped[Project] = relationship(back_populates="metrics")
+
+
+class VisualRule(Base):
+    """视觉规则库：从竞品洞察提炼的可验证假设，带状态机。"""
+
+    __tablename__ = "visual_rules"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    code: Mapped[str] = mapped_column(String(40), default="")
+    layer: Mapped[str] = mapped_column(String(40), default="composition")
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    source_insight_ids: Mapped[list] = mapped_column(JSON, default=list)
+    scope: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(40), default="hypothesis")
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="rules")
+    applications: Mapped[list["RuleApplication"]] = relationship(back_populates="rule", cascade="all, delete-orphan")
+    validations: Mapped[list["RuleValidation"]] = relationship(back_populates="rule", cascade="all, delete-orphan")
+
+
+class RuleApplication(Base):
+    """规则应用记录：记录某张图片规格实际采用了哪些视觉规则。"""
+
+    __tablename__ = "rule_applications"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("visual_rules.id"), nullable=False)
+    image_spec_id: Mapped[str] = mapped_column(ForeignKey("image_specs.id"), nullable=True)
+    applied_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    rule: Mapped[VisualRule] = relationship(back_populates="applications")
+
+
+class RuleValidation(Base):
+    """规则验证记录：把上架后的数据回流到具体规则，判定是否成立。"""
+
+    __tablename__ = "rule_validations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("visual_rules.id"), nullable=False)
+    verdict: Mapped[str] = mapped_column(String(40), default="inconclusive")
+    sample_size: Mapped[int] = mapped_column(Integer, default=0)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    detail: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    rule: Mapped[VisualRule] = relationship(back_populates="validations")
 
 
 class Schedule(Base):

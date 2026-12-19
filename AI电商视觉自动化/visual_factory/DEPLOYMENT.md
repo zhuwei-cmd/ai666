@@ -159,17 +159,52 @@ Windows 可使用“任务计划程序”，Linux/macOS 可使用 cron。建议�
 POST /api/projects/{project_id}/learning-report
 ```
 
-系统会生成点击率、转化率、加购率、退货率摘要，并作为一条数据洞察写入项目，供下一轮 Brief 和模板优化使用。
+系统会生成点击率、转化率、加购率、退货率摘要，并作为一条数据洞察写入项目。
+
+### 数据回流验证闭环（推荐替代旧的数据复盘）
+
+单纯汇总指标不等于"学习"。完整闭环按以下步骤使用：
+
+1. 定义竞品选择规则（人定义层级/平台/价位/关键词）：
+   ```text
+   PUT /api/projects/{project_id}/competitor-criteria
+   ```
+2. 竞品分析后生成视觉规则假设（默认 status=hypothesis）：
+   ```text
+   POST /api/projects/{project_id}/rules/generate
+   ```
+3. 勾选要采用的规则，应用到图片任务（供后续归因）：
+   ```text
+   POST /api/projects/{project_id}/rules/apply
+   ```
+4. 上架后录入指标，录入时用 `rule_ids` 关联到具体规则：
+   ```text
+   POST /api/projects/{project_id}/metrics
+   ```
+5. 回流验证：把指标按规则归因，与项目基线对比，更新规则状态：
+   ```text
+   POST /api/projects/{project_id}/rules/validate
+   GET  /api/projects/{project_id}/rules
+   GET  /api/projects/{project_id}/rules/validations
+   ```
+
+判定规则：
+- 覆盖样本少于 2 条或曝光为 0，判为 inconclusive，规则保持 hypothesis。
+- CTR 高于项目基线，判为 validated，规则升级为可复用模板并提升置信度。
+- CTR 低于项目基线，判为 rejected，规则被标记失效并降低置信度。
+
+只有 validated 的规则应进入下一个产品的模板库。
 
 ## 9. 推荐试跑
 
-1. 创建儿童保温杯项目。
+1. 创建儿童保温杯项目，并填写竞品选择规则（人定义）。
 2. 上传真实产品主图、角度图、细节图和包装图。
-3. 添加 3–5 个竞品链接；无法公开采集时上传截图。
+3. 按竞品选择规则添加 3–5 个竞品链接；无法公开采集时上传截图。
 4. 提炼竞品洞察。
 5. 生成视觉 Brief 与 8 张图片规格。
-6. 使用 Mock 跑通任务链路。
-7. 切换到真实 CLI/HTTP 生成器。
+6. 从洞察生成视觉规则假设，勾选要采用的规则并应用到图片任务。
+7. 使用 Mock 跑通任务链路，再切换到真实 CLI/HTTP 生成器。
 8. 如需 3D 资产，配置 Blender 模板并创建透明底、多角度、爆炸图或包装渲染任务。
 9. 选择候选，合成真实产品，导出平台文件。
-10. 人工审核后上架。
+10. 人工审核后上架，并回流上架指标。
+11. 执行规则验证，把 validated 规则沉淀为下一个产品的模板，进入下一轮循环。

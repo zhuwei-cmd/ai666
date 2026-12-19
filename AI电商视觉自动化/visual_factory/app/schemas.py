@@ -17,6 +17,7 @@ class ProjectCreate(BaseModel):
     product_facts: dict[str, Any] = Field(default_factory=dict)
     brand_assets: dict[str, Any] = Field(default_factory=dict)
     output_specs: dict[str, Any] = Field(default_factory=dict)
+    competitor_criteria: dict[str, Any] = Field(default_factory=dict)
 
 
 class ProjectRead(ORMModel):
@@ -30,6 +31,7 @@ class ProjectRead(ORMModel):
     product_facts: dict
     brand_assets: dict
     output_specs: dict
+    competitor_criteria: dict
     created_at: datetime
     updated_at: datetime
 
@@ -149,8 +151,68 @@ class ReviewCreate(BaseModel):
     target_type: str
     target_id: str
     reviewer: str = ""
+    gate: str = ""
     decision: str
     notes: str = ""
+
+
+class VisualRuleCreate(BaseModel):
+    code: str = ""
+    layer: str = "composition"
+    statement: str
+    rationale: str = ""
+    source_insight_ids: list[str] = Field(default_factory=list)
+    scope: dict[str, Any] = Field(default_factory=dict)
+    status: str = "hypothesis"
+
+
+class VisualRuleUpdate(BaseModel):
+    statement: str | None = None
+    rationale: str | None = None
+    scope: dict[str, Any] | None = None
+    status: str | None = None
+
+
+class VisualRuleRead(ORMModel):
+    id: str
+    project_id: str
+    code: str
+    layer: str
+    statement: str
+    rationale: str
+    source_insight_ids: list
+    scope: dict
+    status: str
+    confidence: float
+    evidence: dict
+    created_at: datetime
+    updated_at: datetime
+
+
+class RuleApplyCreate(BaseModel):
+    rule_ids: list[str] = Field(default_factory=list)
+    image_spec_id: str | None = None
+
+
+class RuleApplyResult(BaseModel):
+    applied_count: int
+    rule_ids: list[str]
+    image_spec_id: str | None
+
+
+class RuleValidationRead(ORMModel):
+    id: str
+    project_id: str
+    rule_id: str
+    verdict: str
+    sample_size: int
+    metrics: dict
+    detail: str
+    created_at: datetime
+
+
+class CompetitorCriteriaUpdate(BaseModel):
+    criteria: dict[str, Any] = Field(default_factory=dict)
 
 
 class MetricCreate(BaseModel):
@@ -163,6 +225,7 @@ class MetricCreate(BaseModel):
     cart_adds: int = 0
     revenue: float = 0.0
     returns: int = 0
+    rule_ids: list[str] = Field(default_factory=list)
     notes: str = ""
 
 
