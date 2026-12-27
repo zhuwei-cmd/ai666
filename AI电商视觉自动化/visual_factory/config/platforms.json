@@ -1,4 +1,9 @@
 {
+  "1688": {
+    "main": {"width": 800, "height": 800, "format": "JPEG", "max_kb": 500},
+    "detail": {"width": 750, "height": 1050, "format": "JPEG", "max_kb": 800},
+    "sku": {"width": 800, "height": 800, "format": "JPEG", "max_kb": 500}
+  },
   "淘宝": {
     "main": {"width": 800, "height": 800, "format": "JPEG", "max_kb": 500},
     "detail": {"width": 750, "height": 1000, "format": "JPEG", "max_kb": 800}

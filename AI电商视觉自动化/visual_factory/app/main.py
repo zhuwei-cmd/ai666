@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import Base, engine
-from app.routers import competitors, jobs, learning, projects, rules, system
+from app.routers import competitors, jobs, learning, projects, rules, studio, system
 
 
 def create_app() -> FastAPI:
@@ -20,6 +20,7 @@ def create_app() -> FastAPI:
     )
     Base.metadata.create_all(bind=engine)
     app.include_router(system.router)
+    app.include_router(studio.router)
     app.include_router(projects.router)
     app.include_router(competitors.router)
     app.include_router(jobs.router)
@@ -31,6 +32,10 @@ def create_app() -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     def index():
+        return FileResponse(str(static_dir / "studio.html"))
+
+    @app.get("/manage", include_in_schema=False)
+    def manage():
         return FileResponse(str(static_dir / "index.html"))
 
     return app

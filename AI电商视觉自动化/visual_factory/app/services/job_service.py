@@ -59,7 +59,7 @@ def create_jobs(db: Session, project_id: str, payload: JobCreate) -> list[Genera
             generator=generator,
             request={
                 "prompt": prompt,
-                "negative_prompt": "不得改变产品结构；不得生成文字、Logo、认证；不得增加不存在的配件；不得出现畸形手部和错误杯盖。",
+                "negative_prompt": "不得改变产品结构；不得生成文字、Logo、认证；不得增加不存在的配件；不得出现畸形手部和错误产品结构。",
                 "reference_assets": references,
                 "width": 800,
                 "height": 800,

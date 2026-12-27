@@ -1,8 +1,11 @@
+from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import get_db
 from app.models import Asset, GenerationJob, ImageSpec, Metric, Project, Review
 from app.schemas import AssetRead, ImageSpecCreate, ImageSpecRead, MetricCreate, ProjectCreate, ProjectRead, ReviewCreate
@@ -39,12 +42,24 @@ async def upload_asset(
     project_id: str,
     kind: str = "reference",
     file: UploadFile = File(...),
+    image_only: bool = False,
     db: Session = Depends(get_db),
 ):
     project = db.get(Project, project_id)
     if not project:
         raise HTTPException(404, "项目不存在")
-    content = await file.read()
+    limit = settings.max_image_mb * 1024**2
+    content = await file.read(limit + 1 if image_only else -1)
+    if image_only:
+        if len(content) > limit:
+            raise HTTPException(413, f"单张上限 {settings.max_image_mb} MB")
+        try:
+            with Image.open(BytesIO(content), formats=["JPEG", "PNG", "WEBP"]) as image:
+                if image.width * image.height > 25_000_000:
+                    raise HTTPException(413, "图片超过 2500 万像素")
+                image.load()
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            raise HTTPException(422, "请上传有效的 JPG、PNG 或 WebP 图片") from exc
     return add_asset(db, project_id, kind, file.filename or "asset", content, file.content_type or "")
 
 

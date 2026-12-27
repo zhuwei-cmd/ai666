@@ -25,13 +25,17 @@ def ensure_subdir(project_id: str, name: str) -> Path:
 
 def save_upload(project_id: str, subdir: str, filename: str, content: bytes) -> Path:
     directory = ensure_subdir(project_id, subdir)
-    path = directory / safe_name(filename)
+    target = directory / safe_name(filename)
+    path = target
     counter = 1
-    while path.exists():
-        path = directory / f"{path.stem}_{counter}{path.suffix}"
-        counter += 1
-    path.write_bytes(content)
-    return path
+    while True:
+        try:
+            with path.open("xb") as output:
+                output.write(content)
+            return path
+        except FileExistsError:
+            path = directory / f"{target.stem}_{counter}{target.suffix}"
+            counter += 1
 
 
 def image_info(path: str | Path) -> tuple[int | None, int | None]:

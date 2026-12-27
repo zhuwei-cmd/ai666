@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>实拍制图 · AI Visual Factory</title>
+  <link rel="stylesheet" href="/static/studio.css">
+  <script type="module" src="/static/studio.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark"></span>Visual Factory</div>
+  <select id="project" aria-label="切换项目"></select>
+  <button id="newProject" title="新建项目">＋ 新建项目</button>
+  <a id="manage" href="/manage">项目管理 ↗</a>
+  <div class="spacer"></div>
+  <span id="state" role="status"></span>
+  <button id="save">保存草稿</button>
+  <button id="download">下载本页</button>
+  <button id="bundle">原尺寸 ZIP</button>
+  <button id="deliver" class="primary">平台导出 ↗</button>
+</header>
+<main>
+  <aside class="assets">
+    <div class="bar"><h2>产品素材</h2><small id="count"></small></div>
+    <label class="upload" id="drop">
+      <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <b>＋ 上传实拍图</b><small>拖入 JPG、PNG 或 WebP</small>
+    </label>
+    <div class="bar filter"><label for="kind">上传分类</label><select id="kind"></select></div>
+    <div class="bar filter"><select id="filter" aria-label="筛选素材"></select><button id="organize">整理编号</button></div>
+    <div id="assets"></div>
+    <button id="plan" class="primary">按方案批量制图</button>
+    <button id="batch">每张素材生成一页</button>
+  </aside>
+  <section id="center">
+    <div class="tools">
+      <button id="undo" aria-label="撤销" title="撤销">↶</button>
+      <button id="redo" aria-label="重做" title="重做">↷</button>
+      <strong id="pageNumber"></strong>
+      <div class="spacer"></div>
+      <button id="templates">模板库</button>
+      <button id="versions">版本</button>
+      <button id="review">审图</button>
+      <button id="duplicate">复制本页</button>
+      <button id="removePage">删除本页</button>
+    </div>
+    <div id="stage">
+      <canvas id="canvas" aria-label="成品预览，可拖动商品位置"></canvas>
+      <section id="empty">
+        <div class="print"><i></i></div>
+        <h1>从一张实拍开始</h1>
+        <p id="hint"></p>
+        <button id="start" class="primary">新建项目</button>
+      </section>
+    </div>
+    <div id="pages"></div>
+  </section>
+  <aside class="controls">
+    <fieldset id="settings">
+      <div class="bar"><h2>画布</h2><select id="pageKind" aria-label="页面类型"></select></div>
+      <label>出图尺寸
+        <select id="size">
+          <option value="1600x1600">大图 / Amazon · 1600 × 1600</option>
+          <option value="800x800">电商主图 · 800 × 800</option>
+          <option value="750x1050">1688 详情 · 750 × 1050</option>
+          <option value="750x1000">淘宝 / 京东 / 抖音 · 750 × 1000</option>
+          <option value="1200x1500">Amazon 详情 · 1200 × 1500</option>
+        </select>
+      </label>
+      <label>背景色</label>
+      <div id="colors">
+        <button data-color="#ffffff" aria-label="纯白"></button>
+        <button data-color="#f6f1e8" aria-label="暖白"></button>
+        <button data-color="#e0e8e4" aria-label="浅绿"></button>
+        <button data-color="#e1e6f9" aria-label="浅紫"></button>
+        <button data-color="#182b42" aria-label="深蓝"></button>
+        <button data-color="#291f2a" aria-label="深棕"></button>
+        <input id="custom" type="color" title="自定义背景色">
+      </div>
+      <hr>
+      <div class="bar"><h2>文案</h2><button id="align">居中</button></div>
+      <select id="spec" aria-label="套用项目分镜" hidden></select>
+      <p id="directions" hidden></p>
+      <input id="title" placeholder="标题（可选）" maxlength="80" aria-label="标题">
+      <input id="subtitle" placeholder="副标题（可选）" maxlength="120" aria-label="副标题">
+      <hr>
+      <div class="bar"><h2>商品图层</h2><small id="layerCount"></small></div>
+      <div id="layers"></div>
+      <fieldset id="edit">
+        <div class="bar"><button id="hide">隐藏</button><button id="lock">锁定</button><button id="copyLayer">复制</button></div>
+        <fieldset id="transform">
+        <div class="bar"><button id="lower">下移</button><button id="raise">上移</button><button id="remove">移除</button></div>
+        <label class="check"><input id="cut" type="checkbox">去除相连的白底</label>
+        <label class="check"><input id="shadow" type="checkbox">柔和投影</label>
+        <label>不透明度 <output id="opacityValue"></output><input id="opacity" type="range" min="0" max="100"></label>
+        <label>缩放 <output id="scaleValue"></output><input id="scale" type="range" min="5" max="200"></label>
+        <label>旋转 <output id="angleValue"></output><input id="angle" type="range" min="-180" max="180"></label>
+        <label>裁掉上部 <output id="topValue"></output><input id="top" type="range" min="0" max="90"></label>
+        <label>裁掉下部 <output id="bottomValue"></output><input id="bottom" type="range" min="0" max="90"></label>
+        <label>替换素材<select id="replace"></select></label>
+        <button id="reset">重置图层</button>
+        </fieldset>
+      </fieldset>
+    </fieldset>
+  </aside>
+</main>
+<dialog id="dialog">
+  <form id="form">
+    <h2>新建制图项目</h2>
+    <label>商品名称<input id="name" maxlength="100" placeholder="例如 京华掼蛋扑克" required></label>
+    <label>销售平台<input id="platform" maxlength="80" value="1688"></label>
+    <div class="bar"><button type="button" id="cancel">取消</button><button class="primary">创建项目</button></div>
+  </form>
+</dialog>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <div class="bar"><h1 id="panelTitle"></h1><button id="closePanel" aria-label="关闭">✕</button></div>
+  <div id="body"></div>
+  <div id="error" role="alert" hidden></div>
+  <div id="actions" class="bar"></div>
+</dialog>
+<div id="notice" role="alert" hidden></div>
+</body>
+</html>

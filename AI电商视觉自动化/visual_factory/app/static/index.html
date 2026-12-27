@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:,">
   <title>AI Visual Factory</title>
   <style>
     :root { --bg:#f5f7fb; --card:#fff; --text:#172033; --muted:#687386; --line:#dce2ec; --primary:#4f46e5; --primary-soft:#eef2ff; --success:#15803d; --warning:#b45309; --danger:#b91c1c; }
@@ -47,7 +48,7 @@
 <body>
   <header>
     <div><h1>AI Visual Factory</h1><div class="muted">真实产品资产 · 竞品情报 · 可控生成 · 人工审核</div></div>
-    <span id="health">连接中…</span>
+    <a id="studio" href="/">打开实拍制图</a><span id="health">连接中…</span>
   </header>
   <main>
     <aside>
@@ -57,7 +58,7 @@
         <label>品类</label><input id="projectCategory" placeholder="例如：儿童水具" />
         <label>目标平台</label><input id="projectPlatform" placeholder="例如：淘宝" />
         <label>项目目标</label><textarea id="projectGoal" placeholder="例如：提升主图点击与详情页转化"></textarea>
-        <label>产品事实（JSON）</label><textarea id="projectFacts">{"材质":"316不锈钢","适用年龄":"学龄前儿童","场景":["室内","户外"]}</textarea>
+        <label>产品事实（JSON）</label><textarea id="projectFacts">{}</textarea>
         <div class="row" style="margin-top:12px"><button id="createProject">创建项目</button></div>
       </section>
       <section class="card">
@@ -97,7 +98,7 @@
 
       <section class="card">
         <h2>3. 策略与图片角色</h2>
-        <div class="row"><button id="generateBrief">生成视觉 Brief 与 8 张图片规格</button></div>
+        <div class="row"><button id="generateBrief">生成视觉 Brief 和图片规格</button></div>
         <pre id="briefOutput">尚未生成</pre>
       </section>
 
@@ -142,6 +143,11 @@
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    function escapeText(value) {
+      const span = document.createElement('span');
+      span.textContent = value;
+      return span.innerHTML;
+    }
     let projects = [];
     let currentProjectId = null;
 
@@ -158,13 +164,14 @@
       projects = await api('/api/projects');
       $('projectList').innerHTML = projects.length ? projects.map(p => `
         <div class="item ${p.id === currentProjectId ? 'active' : ''}" data-id="${p.id}">
-          <strong>${p.name}</strong><small>${p.category || '未分类'} · ${p.platform || '未选平台'}</small>
+          <strong>${escapeText(p.name)}</strong><small>${escapeText(p.category || '未分类')} · ${escapeText(p.platform || '未选平台')}</small>
         </div>`).join('') : '<div class="empty">暂无项目</div>';
       document.querySelectorAll('.item[data-id]').forEach(el => el.onclick = () => selectProject(el.dataset.id));
     }
 
     async function selectProject(id) {
       currentProjectId = id;
+      $('studio').href = '/?project=' + encodeURIComponent(id);
       const project = projects.find(p => p.id === id);
       $('projectTitle').textContent = project.name;
       $('projectStatus').textContent = project.status;
@@ -184,7 +191,7 @@
       if (!currentProjectId) return;
       const items = await api(`/api/projects/${currentProjectId}/competitors`);
       $('competitorList').innerHTML = items.length ? items.map(c => `
-        <div class="item"><strong>${c.name || c.url}</strong><small>${c.platform || ''}</small>
+        <div class="item"><strong>${escapeText(c.name || c.url)}</strong><small>${escapeText(c.platform || '')}</small>
         <div class="row" style="margin-top:8px"><span class="status ${c.status}">${c.status}</span><button class="ghost" data-collect="${c.id}">采集公开页面</button></div></div>`).join('') : '暂无竞品';
       document.querySelectorAll('[data-collect]').forEach(el => el.onclick = async () => {
         await api(`/api/competitors/${el.dataset.collect}/collect`, { method:'POST' });
@@ -203,9 +210,9 @@
       const jobs = await api(`/api/projects/${currentProjectId}/jobs`);
       $('jobList').innerHTML = jobs.length ? jobs.map(j => `
         <div class="item"><div class="row" style="justify-content:space-between"><strong>${j.id}</strong><span class="status ${j.status}">${j.status}</span></div>
-        <small>${j.generator}｜候选 ${j.candidate_paths.length} 张</small>
+        <small>${escapeText(j.generator)}｜候选 ${j.candidate_paths.length} 张</small>
         <div class="row" style="margin-top:8px"><button class="secondary" data-run="${j.id}">运行</button></div>
-        ${j.error ? `<pre>${j.error}</pre>` : ''}</div>`).join('') : '<div class="empty">暂无任务</div>';
+        ${j.error ? `<pre>${escapeText(j.error)}</pre>` : ''}</div>`).join('') : '<div class="empty">暂无任务</div>';
       document.querySelectorAll('[data-run]').forEach(el => el.onclick = async () => {
         await api(`/api/jobs/${el.dataset.run}/run`, { method:'POST' });
         await loadJobs();
@@ -217,10 +224,10 @@
       const rules = await api(`/api/projects/${currentProjectId}/rules`);
       $('ruleList').innerHTML = rules.length ? rules.map(r => {
         const check = `<input type="checkbox" data-rule="${r.id}" style="width:auto" />`;
-        return `<div class="item"><div class="row" style="justify-content:space-between"><strong>${check} ${r.code} ${r.statement}</strong><span class="status ${r.status}">${r.status}</span></div>
-        <small>${r.layer}｜置信度 ${r.confidence}｜${r.rationale || '无依据说明'}</small></div>`;
+        return `<div class="item"><div class="row" style="justify-content:space-between"><strong>${check} ${escapeText(r.code)} ${escapeText(r.statement)}</strong><span class="status ${r.status}">${r.status}</span></div>
+        <small>${escapeText(r.layer)}｜置信度 ${r.confidence}｜${escapeText(r.rationale || '无依据说明')}</small></div>`;
       }).join('') : '<div class="empty">暂无规则，先从洞察生成</div>';
-      const options = rules.map(r => `<option value="${r.id}">${r.code} ${r.statement.slice(0,10)}</option>`).join('');
+      const options = rules.map(r => `<option value="${r.id}">${escapeText(r.code)} ${escapeText(r.statement.slice(0,10))}</option>`).join('');
       $('metricRule').innerHTML = '<option value="">关联规则（可选）</option>' + options;
       await loadValidations();
     }
@@ -272,11 +279,22 @@
 
     $('uploadAssets').onclick = async () => {
       if (!currentProjectId) return alert('请先选择项目');
-      const form = new FormData();
-      for (const file of $('assetFile').files) form.append('file', file);
-      form.append('kind', $('assetKind').value);
-      await api(`/api/projects/${currentProjectId}/assets`, { method:'POST', body:form });
-      await loadAssets();
+      const files = [...$('assetFile').files];
+      const path = '/api/projects/' + currentProjectId + '/assets?kind=' + $('assetKind').value;
+      $('uploadAssets').disabled = true;
+      try {
+        for (const file of files) {
+          const form = new FormData();
+          form.append('file', file);
+          await api(path, {method:'POST', body:form});
+        }
+        $('assetFile').value = '';
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        $('uploadAssets').disabled = false;
+        await loadAssets();
+      }
     };
 
     $('addCompetitor').onclick = async () => {
@@ -371,6 +389,8 @@
         const config = await api('/api/system/generators');
         $('generator').innerHTML = config.generators.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
         await loadProjects();
+        const id = new URLSearchParams(location.search).get('project');
+        if (projects.some(p => p.id === id)) await selectProject(id);
       } catch (error) {
         $('health').textContent = '服务异常';
         alert(error.message);

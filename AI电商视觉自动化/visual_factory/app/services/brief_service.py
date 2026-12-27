@@ -1,5 +1,6 @@
 import csv
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from sqlalchemy.orm import Session
@@ -8,6 +9,7 @@ from app.models import ImageSpec, Insight, Project
 from app.services.competitor_analyzer import summarize_for_prompt
 from app.services.files import ensure_subdir
 from app.services.ids import new_id
+from app.services.project_service import is_children_cup
 
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
@@ -24,10 +26,29 @@ def _default_specs() -> list[dict]:
     return specs
 
 
+def _catalog_specs(project: Project) -> list[dict]:
+    rows = [
+        ("商品主图", "是什么商品", project.name, "产品正面，品牌完整露出"),
+        ("外观对照", "不同角度是什么样", "外观实拍", "同尺度展示正面与侧面"),
+        ("细节特写", "细节如何", "局部细节", "实拍局部放大"),
+        ("使用展示", "如何使用", "使用示意", "真实使用场景"),
+        ("整体展示", "整体比例如何", "整体外观", "保留产品完整轮廓"),
+        ("包装展示", "包装是什么样", "包装实拍", "外包装多角度陈列"),
+        ("规格说明", "规格如何选择", "规格信息", "只排入已确认的参数"),
+        ("订购说明", "实际包含哪些物品", "订购信息", "按实售选项核对数量"),
+    ]
+    return [
+        dict(image_no=f"{no:02d}", role=role, audience=["买家"], question=question,
+             message=message, scene=scene, composition=scene,
+             copy={"title": message, "subtitle": ""}, proof="实拍或已确认资料", platform_size="800x800")
+        for no, (role, question, message, scene) in enumerate(rows, 1)
+    ]
+
+
 def _children_cup_specs(project: Project) -> list[dict]:
     facts = project.product_facts or {}
-    material = facts.get("材质", "316不锈钢")
-    age = facts.get("适用年龄", "学龄前儿童")
+    material = facts.get("材质") or "材质待确认"
+    age = facts.get("适用年龄") or "年龄待确认"
     specs = _default_specs()
     custom = {
         "01": {
@@ -69,7 +90,7 @@ def _children_cup_specs(project: Project) -> list[dict]:
 
 def _positioning(project: Project, insights: list[Insight]) -> tuple[str, str, str, str, str]:
     name = project.name
-    if "杯" in name or "保温" in name:
+    if is_children_cup(project):
         return (
             "孩子愿意主动带，父母放心买",
             "小小探险家的随身能量站",
@@ -95,14 +116,14 @@ def _wireframe(spec: dict, project_id: str) -> str:
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
   <rect width="800" height="800" fill="#f7f8fa"/>
   <rect x="40" y="40" width="720" height="720" fill="#ffffff" stroke="#c8ced8"/>
-  <text x="70" y="90" font-family="sans-serif" font-size="30" fill="#1f2937">{title}</text>
-  <text x="70" y="125" font-family="sans-serif" font-size="18" fill="#6b7280">{subtitle}</text>
+  <text x="70" y="90" font-family="sans-serif" font-size="30" fill="#1f2937">{escape(str(title))}</text>
+  <text x="70" y="125" font-family="sans-serif" font-size="18" fill="#6b7280">{escape(str(subtitle))}</text>
   <rect x="430" y="210" width="230" height="390" rx="28" fill="#eef2f7" stroke="#94a3b8" stroke-dasharray="8 8"/>
   <text x="545" y="395" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#64748b">产品主体</text>
   <rect x="70" y="230" width="300" height="230" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="8 8"/>
   <text x="220" y="350" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#64748b">场景 / 演示</text>
   <rect x="70" y="650" width="660" height="70" rx="10" fill="#eef2ff" stroke="#c7d2fe"/>
-  <text x="400" y="692" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#4338ca">{spec['message']}</text>
+  <text x="400" y="692" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#4338ca">{escape(str(spec['message']))}</text>
   <text x="70" y="760" font-family="sans-serif" font-size="14" fill="#94a3b8">图片角色：{spec['role']} · 版式变体 {variant}</text>
 </svg>"""
     path.write_text(svg, encoding="utf-8")
@@ -114,35 +135,30 @@ def generate_brief(db: Session, project_id: str) -> dict:
     if not project:
         raise ValueError("项目不存在")
     insights = db.query(Insight).filter(Insight.project_id == project_id).all()
-    specs_data = _children_cup_specs(project) if ("杯" in project.name or "保温" in project.name) else _default_specs()
+    specs_data = _children_cup_specs(project) if is_children_cup(project) else _catalog_specs(project)
 
-    db.query(ImageSpec).filter(ImageSpec.project_id == project_id, ImageSpec.status == "draft").delete()
-    specs = []
+    # Retain manually authored specs and stable IDs referenced by rules and jobs.
+    specs = db.query(ImageSpec).filter_by(project_id=project_id).order_by(ImageSpec.image_no).all()
+    by_number = {spec.image_no: spec for spec in specs}
+    # A manually authored storyboard owns its complete shot list.
+    if specs and not any(spec.wireframe_path for spec in specs):
+        specs_data = []
     for data in specs_data:
-        wireframe_path = _wireframe(data, project_id)
-        spec = ImageSpec(
-            id=new_id("IS"),
-            project_id=project_id,
-            image_no=data["image_no"],
-            role=data["role"],
-            audience=data["audience"],
-            question=data["question"],
-            message=data["message"],
-            scene=data["scene"],
-            composition=data["composition"],
-            copy=data["copy"],
-            proof=data["proof"],
-            platform_size=data["platform_size"],
-            status="draft",
-            wireframe_path=wireframe_path,
-        )
-        db.add(spec)
-        specs.append(spec)
-    db.commit()
+        spec = by_number.get(data["image_no"])
+        if spec is None:
+            spec = ImageSpec(id=new_id("IS"), project_id=project_id, **data)
+            specs.append(spec)
+            db.add(spec)
+        elif spec.status != "draft" or not spec.wireframe_path:
+            continue
+        else:
+            for key, value in data.items():
+                setattr(spec, key, value)
+        spec.wireframe_path = _wireframe(data, project_id)
 
     positioning, theme, visual, child_message, parent_message = _positioning(project, insights)
-    pending = [key for key, value in (project.product_facts or {}).items() if value in {"", None, "待确认"}]
-    risks = "、".join(pending) if pending else "暂无标记字段；认证、检测、年龄与安全表达仍需人工复核。"
+    pending = [key for key, value in (project.product_facts or {}).items() if value in ("", None, "待确认", [], {})]
+    risks = "、".join(pending) if pending else "发布前核对商品参数与实售规格。"
     design_rules = (
         f"- 核心视觉：{visual}\n"
         "-- 产品必须使用真实产品参考图，不改变结构、颜色与比例。\n"
@@ -159,6 +175,7 @@ def generate_brief(db: Session, project_id: str) -> dict:
     template = env.get_template("brief.md")
     content = template.render(
         project=project,
+        children_cup=is_children_cup(project),
         competitor_summary=summarize_for_prompt(insights),
         positioning=positioning,
         theme=theme,
