@@ -18,8 +18,8 @@
 {{ theme }}
 
 ## 6. 双受众表达
-- 孩子视角：{{ child_message }}
-- 父母视角：{{ parent_message }}
+- {{ '孩子' if children_cup else '使用者' }}视角：{{ child_message }}
+- {{ '父母' if children_cup else '采购者' }}视角：{{ parent_message }}
 
 ## 7. 设计规则
 {{ design_rules }}

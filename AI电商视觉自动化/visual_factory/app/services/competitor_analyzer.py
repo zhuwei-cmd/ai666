@@ -4,7 +4,8 @@ from statistics import mean
 from PIL import Image, ImageStat
 from sqlalchemy.orm import Session
 
-from app.models import Competitor, CompetitorAsset, CompetitorSnapshot, Insight
+from app.models import Competitor, CompetitorAsset, CompetitorSnapshot, Insight, Project
+from app.services.project_service import is_children_cup
 from app.services.ids import new_id
 
 
@@ -88,7 +89,12 @@ def analyze_project_competitors(db: Session, project_id: str) -> list[Insight]:
 
     combined_text = " ".join(_snapshot_text(snapshot) for snapshot in snapshots)
     theme_counts = {}
-    for theme, words in THEME_KEYWORDS.items():
+    project = db.get(Project, project_id)
+    themes = THEME_KEYWORDS if project and is_children_cup(project) else {
+        "外观": ["外观", "颜色", "配色"], "规格": ["规格", "尺寸", "型号"],
+        "包装": ["包装", "盒装", "整箱"], "采购": ["起订", "批发", "发货"],
+    }
+    for theme, words in themes.items():
         count = sum(combined_text.count(word.lower()) for word in words)
         theme_counts[theme] = count
         if count:
@@ -101,7 +107,7 @@ def analyze_project_competitors(db: Session, project_id: str) -> list[Insight]:
             )
 
     missing = [theme for theme, count in theme_counts.items() if count == 0]
-    if missing:
+    if missing and combined_text.strip():
         add(
             "差异化机会",
             "竞品覆盖较少的表达主题",

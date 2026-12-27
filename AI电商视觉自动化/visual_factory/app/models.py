@@ -252,3 +252,12 @@ class Schedule(Base):
     enabled: Mapped[bool] = mapped_column(default=True)
     last_run: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     next_run: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class StudioDraft(Base):
+    """One editable page collection per project, separate from generated briefs."""
+
+    __tablename__ = "studio_drafts"
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages: Mapped[list] = mapped_column(JSON, nullable=False)

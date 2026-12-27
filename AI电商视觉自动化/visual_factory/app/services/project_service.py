@@ -72,3 +72,8 @@ def export_project_tree(project_id: str) -> list[dict]:
         if path.is_file():
             result.append({"path": str(path), "size": path.stat().st_size})
     return result
+
+
+def is_children_cup(project: Project) -> bool:
+    label = project.name + project.category
+    return "儿童" in label and ("杯" in label or "水具" in label)
