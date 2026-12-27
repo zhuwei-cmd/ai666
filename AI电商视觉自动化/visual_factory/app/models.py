@@ -261,3 +261,23 @@ class StudioDraft(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), primary_key=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     pages: Mapped[list] = mapped_column(JSON, nullable=False)
+
+
+class StudioVersion(Base):
+    """Immutable snapshot of a saved set, including stable page keys."""
+
+    __tablename__ = "studio_versions"
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pages: Mapped[list] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class StudioTemplate(Base):
+    """Shared layout geometry only. No project copy, images or review state."""
+
+    __tablename__ = "studio_templates"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    layout: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

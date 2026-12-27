@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Asset, Project, Review
 from app.schemas import ProjectCreate, ReviewCreate
+from app.services.catalog import classify
 from app.services.files import image_info, project_dir, save_upload
 from app.services.ids import new_id
 
@@ -34,7 +35,7 @@ def add_asset(db: Session, project_id: str, kind: str, filename: str, content: b
     asset = Asset(
         id=new_id("A"),
         project_id=project_id,
-        kind=kind,
+        kind=classify(filename) if kind == "auto" else kind,
         filename=filename,
         path=str(path.resolve()),
         mime=mime,

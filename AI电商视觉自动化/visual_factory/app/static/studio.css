@@ -102,3 +102,74 @@ form .bar { margin-top:22px }
 #spec { width:100%; margin-top:9px }
 #directions { margin:6px 0; overflow-wrap:anywhere }
 #assets button img { pointer-events:none }
+
+/* Production controls and review dialogs */
+#center { min-width:0 }
+.tools { flex-wrap:wrap; padding:10px 12px; gap:6px }
+.tools button { padding:7px 9px }
+.filter label { margin:0 }
+.filter select,#pageKind { padding:6px 8px }
+.assets { gap:10px }
+#assets { min-height:95px }
+#assets button { text-align:left; padding:4px 6px 7px }
+#assets img { background:white }
+#assets strong { display:block; color:#49426f; font-weight:600 }
+#assets button:hover strong { color:var(--ink) }
+#layers button { overflow-wrap:anywhere; white-space:normal; font-size:12px }
+#transform { margin-top:7px }
+#pages .rework,#review.rework { background:#fff3ed; color:#ac4816 }
+#pages .approved,#review.approved { background:#e0f6ec; color:#14704f }
+#pages .submitted,#review.submitted { background:#e8edff; color:#364daa }
+#panel { width:min(760px,95%); padding:0; color:inherit; max-height:91dvh }
+#panel[open] { display:flex; flex-direction:column }
+#panel>div { padding:16px 22px }
+#panel h1 { font-size:19px; font-weight:680 }
+#panel>.bar:first-child { border-bottom:1px solid var(--line) }
+#panel #body { overflow:auto; overscroll-behavior:contain; padding-top:6px }
+#panel #actions { border-top:1px solid var(--line); justify-content:flex-end; flex-wrap:wrap }
+#actions:empty { display:none }
+#panel .row,#panel .line { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+#panel .row { border-top:1px solid var(--line); padding:11px 0; font-size:13px }
+#panel .line { margin:10px 0 }
+#panel .row img { width:48px; height:48px; object-fit:contain; border-radius:5px }
+#panel .grow { flex:1 1 130px; min-width:0; overflow-wrap:anywhere }
+#panel .row select { max-width:100% }
+#panel .row strong,#panel .row small { display:block }
+#panel p { line-height:1.7; font-size:13px }
+#panel .row .choices { flex:1 1 250px }
+#panel .choice { display:flex; gap:5px; align-items:center; margin:4px 0 }
+#panel .choice select { flex:1; width:0 }
+#panel .choice img { width:33px; height:33px }
+#panel input[type=checkbox] { width:16px; height:16px; margin:0 }
+#panel .check { margin:0; gap:5px }
+#panel .warn,#panel #error { color:#a6451e }
+#panel #error { background:#fff4ed; padding:8px 22px }
+#panel .preview { max-height:275px; max-width:100%; display:block; margin:14px auto; box-shadow:0 1px 8px #0002 }
+#panel .selected { background:#f5f4ff }
+#panel .tile { width:58px; height:52px; object-fit:contain; border-radius:5px; border:1px solid var(--line) }
+#panel .wide { width:100%; margin:4px 0 }
+#panel .log { white-space:pre-line; overflow-wrap:anywhere; padding:10px; background:#f6f7fb; border-radius:8px }
+#panel h2 { margin:15px 0 8px }
+#panel .line select { max-width:100% }
+@media (min-width:941px) and (max-width:1220px){
+  header { gap:6px; padding:0 10px }
+  header button, header button.primary { font-size:12px; padding:7px }
+  #project { max-width:140px }
+  .brand { font-size:14px; margin:0 }
+  #state { max-width:65px }
+}
+@media(max-width:940px){
+  #assets { min-height:106px }
+  #batch,#plan { grid-column:auto }
+  #assets button { min-width:90px }
+  #panel>div { padding:12px }
+  .filter label { display:none }
+  .filter { gap:3px }
+  .filter select,.filter button { padding:6px 4px }
+  .tools { justify-content:center }
+  .tools button { padding:6px }
+  #panel .row { gap:6px }
+  #panel .row .choices { flex-basis:100% }
+}
+#panel .tile { position:relative; overflow:hidden }
+#panel .tile i { position:absolute; border-radius:2px; background:#9b95c6; border:1px solid #ffffffa0 }

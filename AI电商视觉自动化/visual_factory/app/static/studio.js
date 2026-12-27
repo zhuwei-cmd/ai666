@@ -1,8 +1,13 @@
 import {assetUrl, render} from './compose.js';
 
+import {categories, types, newLayer, normalize, uid, visible, productPhoto} from './planning.js';
+import {connect} from './workflow.js';
+
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
-const settings = ['scale', 'angle', 'top', 'bottom'];
+const settings = ['scale', 'angle', 'top', 'bottom','opacity'];
+let needsUpgrade = false;
+let reviews = [], savedPages = new Map();
 let pendingFiles = [], specs = [];
 let project, assets = [], pages = [], current = 0, selected = -1, revision = 0;
 let undo = [], redo = [], saved, busy = false, drawing = 0, boxes = [], drag, timer;
@@ -12,8 +17,37 @@ const snapshot = () => JSON.stringify({pages, current, selected});
 const dirty = () => project && JSON.stringify(pages) !== saved;
 const clamp = n => Math.max(0, Math.min(1, n));
 const filename = id => assets.find(a => a.id === id)?.filename || '素材已丢失';
-const blank = () => ({width:1600, height:1600, background:'#ffffff', align:'center', title:'', subtitle:'', layers:[]});
-const newLayer = asset => ({asset, x:.5, y:.5, scale:.78, angle:0, cut:true, shadow:false, top:0, bottom:0});
+const blank = () => normalize({width:1600, height:1600, background:'#ffffff', align:'center', title:'', subtitle:'', layers:[]});
+const labels = {approved:'已通过', rework:'待返工', submitted:'待复审', pending:'待审图'};
+function verdict(item) {
+  const last = reviews.find(r => r.pageId === item.pageId);
+  if (last?.decision === 'rework') return 'rework';
+  if (!last?.current || savedPages.get(item.pageId) !== JSON.stringify(item)) return 'pending';
+  return last.decision;
+}
+function markSaved() {
+  needsUpgrade = false;
+  saved = JSON.stringify(pages);
+  savedPages = new Map(pages.map(p => [p.pageId,JSON.stringify(p)]));
+}
+function updateBadge(item,i) {
+  const decision = verdict(item);
+  const button = $('pages').children[i];
+  if (button) {
+    button.classList.remove(...Object.keys(labels));
+    button.classList.add(decision);
+    button.title = [item.title,types[item.kind],labels[decision]].join(' · ');
+    button.lastChild.textContent = types[item.kind] + String(i+1).padStart(2,'0');
+  }
+  if (current === i) {
+    $('review').textContent = '审图 · ' + labels[decision];
+    $('review').className = decision;
+  }
+}
+$('kind').replaceChildren(new Option('自动分类','auto'),...Object.entries(categories).map(([k,v]) => new Option(v,k)));
+$('filter').replaceChildren(new Option('全部分类',''),...Object.entries(categories).map(([k,v]) => new Option(v,k)));
+$('pageKind').replaceChildren(...Object.entries(types).map(([k,v]) => new Option(v,k)));
+$('pageKind').onchange = () => { remember(); page().kind = $('pageKind').value; status(); };
 
 function notify(message) {
   clearTimeout(timer);
@@ -53,13 +87,15 @@ async function locked(action) {
 function status() {
   $('state').textContent = !project ? '' : dirty() ? '有未保存的修改' : revision ? '已保存' : '新草稿';
   $('save').disabled = !project || !dirty();
-  $('download').disabled = !page()?.layers.length;
-  const hasBlank = pages.some(p => !p.layers.length);
+  $('download').disabled = !project || !visible(page());
+  for (const id of ['review','versions','templates','plan','organize','deliver']) $(id).disabled = !project;
+  if (project) updateBadge(page(),current);
+  const hasBlank = pages.some(p => !visible(p));
   $('bundle').disabled = !project || !pages.length || hasBlank;
   $('bundle').title = hasBlank ? '请为每一页添加素材，或删除空白页' : '下载全部页面';
   $('undo').disabled = !undo.length;
   $('redo').disabled = !redo.length;
-  $('batch').disabled = !assets.length;
+  $('batch').disabled = !assets.some(productPhoto);
   $('duplicate').disabled = !project || pages.length >= 32;
   $('removePage').disabled = !project || (pages.length === 1 && !page()?.layers.length && !page()?.title && !page()?.subtitle);
   $('settings').disabled = !project;
@@ -100,16 +136,17 @@ function thumbnail(button, id) {
 async function openProject(id) {
   const list = await (await request('')).json();
   const target = list.find(p => p.id === id) || list[0];
-  let draft = null, files = [], roles = [];
+  let draft = null, files = [], roles = [], history = [];
   if (target) {
-    [draft, files, roles] = await Promise.all(['/studio/draft','/assets','/image-specs'].map(async path =>
+    [draft, files, roles] = await Promise.all(['/studio/draft','/studio/catalog','/image-specs'].map(async path =>
       (await request('/' + target.id + path)).json()));
+    history = await (await request('/'+target.id+'/studio/reviews?revision='+(draft?.revision || 0))).json();
   }
   project = target;
-  specs = roles;
-  $('spec').hidden = !roles.length;
-  $('spec').replaceChildren(new Option('从项目分镜填入文案…',''),
-    ...roles.map(s => new Option(s.image_no + ' · ' + s.role, s.id)));
+  reviews = history;
+  setSpecs(roles);
+  $('filter').value = '';
+  $('kind').value = 'auto';
   $('project').replaceChildren(...list.map(p => new Option(p.name,p.id)));
   if (project) {
     $('project').value = project.id;
@@ -117,8 +154,9 @@ async function openProject(id) {
     $('manage').href = '/manage?project=' + project.id;
   }
   revision = draft?.revision || 0;
-  pages = draft?.pages || [blank()];
-  saved = JSON.stringify(pages);
+  pages = draft?.pages.map(normalize) || [blank()];
+  markSaved();
+  needsUpgrade = draft?.pages.some(p=>!p.pageId) || false;
   current = 0;
   selected = page().layers.length - 1;
   undo = [];
@@ -127,12 +165,23 @@ async function openProject(id) {
   refresh();
 }
 
+function setSpecs(roles) {
+  specs = roles;
+  $('spec').hidden = !roles.length;
+  $('spec').replaceChildren(new Option('从项目分镜填入文案…',''),
+    ...roles.map(s => new Option(s.image_no + ' · ' + s.role, s.id)));
+}
+$('filter').onchange = () => showAssets(assets);
 function showAssets(files) {
   assets = files.filter(a => a.width && a.height);
-  $('count').textContent = assets.length + ' 张';
+  const shown = assets.filter(a => !$('filter').value || $('filter').value === a.kind);
+  $('count').textContent = shown.length + ' / ' + assets.length + ' 张';
   $('assets').replaceChildren();
-  for (const asset of assets) {
+  for (const asset of shown) {
     const button = addButton($('assets'), asset.filename, () => addLayer(asset.id));
+    const line = document.createElement('strong');
+    line.textContent = asset.code + ' · ' + (categories[asset.kind] || '其他');
+    button.prepend(line);
     thumbnail(button, asset.id);
   }
 }
@@ -141,6 +190,7 @@ function addLayer(id) {
   if (page().layers.length >= 10) return notify('每页最多放 10 张素材');
   remember();
   const item = newLayer(id);
+  if (assets.find(a => a.id === id)?.kind === 'background') item.cut = false;
   if (page().title || page().subtitle) {
     item.y = .6;
     item.scale = .67;
@@ -172,8 +222,10 @@ function upload(files) {
         added.push(await result.json());
       } catch (error) { errors.push(file.name + ' ' + error.message); }
     }
-    showAssets([...assets, ...added]);
-    if (added.length && !page().layers.length) addLayer(added[0].id);
+    $('filter').value = '';
+    showAssets(await api('/studio/catalog'));
+    const first = added.find(productPhoto);
+    if (first && !page().layers.length) addLayer(first.id);
     notify('已上传 ' + added.length + ' 张' + (errors.length ? '，失败 ' + errors.length + ' 张。' + errors[0] : ''));
     $('files').value = '';
   });
@@ -229,7 +281,8 @@ function showLayers() {
   $('layers').replaceChildren();
   $('layerCount').textContent = page().layers.length + ' / 10';
   page().layers.forEach((item,i) => {
-    const button = addButton($('layers'), filename(item.asset), () => {
+    const prefix = (item.hidden ? '隐 · ' : '') + (item.locked ? '锁 · ' : '');
+    const button = addButton($('layers'), prefix + filename(item.asset), () => {
       selected = i;
       showLayers();
     });
@@ -238,11 +291,18 @@ function showLayers() {
   });
   $('edit').hidden = !layer();
   if (!layer()) return;
-  $('lower').disabled = selected === 0;
-  $('raise').disabled = selected === page().layers.length - 1;
+  $('hide').textContent = layer().hidden ? '显示' : '隐藏';
+  $('lock').textContent = layer().locked ? '解锁' : '锁定';
+  $('transform').disabled = layer().locked;
+  $('hide').disabled = layer().locked;
+  $('copyLayer').disabled = page().layers.length >= 10;
+  $('replace').replaceChildren(...assets.map(a => new Option(a.code+' · '+a.filename,a.id)));
+  $('replace').value = layer().asset;
+  $('lower').disabled = selected === 0 || !!page().layers[selected-1]?.locked;
+  $('raise').disabled = selected === page().layers.length - 1 || !!page().layers[selected+1]?.locked;
   for (const id of ['cut','shadow']) $(id).checked = layer()[id];
   for (const id of settings) {
-    $(id).value = id === 'scale' ? Math.round(100 * layer().scale) : layer()[id];
+    $(id).value = ['scale','opacity'].includes(id) ? Math.round(100 * layer()[id]) : layer()[id];
     $(id + 'Value').value = $(id).value + (id === 'angle' ? '°' : '%');
   }
 }
@@ -260,6 +320,7 @@ function showPages() {
     });
     const mini = document.createElement('canvas');
     button.prepend(mini);
+    updateBadge(item,i);
     return mini;
   });
   const add = addButton($('pages'),'＋',() => insert(blank()));
@@ -285,7 +346,10 @@ function refresh(rebuild=true) {
   $('pages').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'});
   $('spec').value = page().specId || '';
   showDirections();
-  $('size').value = page().width + 'x' + page().height;
+  $('pageKind').value = page().kind;
+  const size = page().width + 'x' + page().height;
+  if (![...$('size').options].some(o => o.value === size)) $('size').add(new Option(size,size));
+  $('size').value = size;
   $('align').textContent = page().align === 'center' ? '居中' : '靠左';
   $('title').value = page().title;
   $('subtitle').value = page().subtitle;
@@ -310,7 +374,8 @@ function point(event) {
 
 canvas.onpointerdown = event => {
   const [x,y] = point(event);
-  const index = boxes.findLastIndex(box => {
+  const index = boxes.findLastIndex((box,i) => {
+    if (!box || page().layers[i].locked) return false;
     const dx = x * page().width - box.x, dy = y * page().height - box.y;
     const c = Math.cos(box.angle), s = Math.sin(box.angle);
     return Math.abs(c*dx + s*dy) <= box.w/2 && Math.abs(c*dy - s*dx) <= box.h/2;
@@ -357,11 +422,18 @@ async function exportPages(all) {
 
 $('download').onclick = () => locked(() => exportPages(false));
 $('bundle').onclick = () => locked(() => exportPages(true));
-$('save').onclick = () => locked(async () => {
-  const result = await request('/' + project.id + '/studio/draft', json('PUT',{revision,pages}));
-  revision = (await result.json()).revision;
-  saved = JSON.stringify(pages);
-});
+async function api(path, method='GET', data) {
+  const options = method === 'GET' ? undefined : json(method,data);
+  return (await request('/'+project.id+path,options)).json();
+}
+async function save() {
+  const result = await api('/studio/draft','PUT',{revision,pages});
+  revision = result.revision;
+  markSaved();
+  reviews = await api('/studio/reviews?revision='+revision);
+  pages.forEach(updateBadge);
+}
+$('save').onclick = () => locked(save);
 $('project').onchange = event => {
   const target = event.target.value;
   event.target.value = project.id;
@@ -401,17 +473,19 @@ $('drop').ondrop = event => {
   upload([...event.dataTransfer.files]);
 };
 $('batch').onclick = () => {
-  if (assets.length > 32) return notify('单次最多 32 页，可点击素材手动添加');
+  const products = assets.filter(a => productPhoto(a) && (!$('filter').value || $('filter').value === a.kind));
+  if (!products.length) return notify('当前分类没有可用的产品素材');
+  if (products.length > 32) return notify('单次最多 32 页，可点击素材手动添加');
   if (pages.some(p => p.layers.length || p.title || p.subtitle) && !confirm('将当前套图替换为每张素材一页？可撤销。')) return;
   remember();
   const style = page();
-  pages = assets.map(a => ({...style, layers:[{...newLayer(a.id),y:style.title || style.subtitle ? .61 : .5,scale:.72}]}));
+  pages = products.map(a => ({...style, pageId:uid(), specId:'', layers:[{...newLayer(a.id),y:style.title || style.subtitle ? .61 : .5,scale:.72}]}));
   current = selected = 0;
   refresh();
 };
 $('undo').onclick = () => restore(undo,redo);
 $('redo').onclick = () => restore(redo,undo);
-$('duplicate').onclick = () => insert(structuredClone(page()));
+$('duplicate').onclick = () => insert({...structuredClone(page()),pageId:uid()});
 $('removePage').onclick = () => {
   remember();
   pages.splice(current,1);
@@ -478,7 +552,7 @@ for (const id of settings) {
     remember();
     const input = $(id);
     if (id === 'top' || id === 'bottom') input.value = Math.min(+input.value, 95-layer()[id === 'top' ? 'bottom' : 'top']);
-    layer()[id] = +input.value / (id === 'scale' ? 100 : 1);
+    layer()[id] = +input.value / (['scale','opacity'].includes(id) ? 100 : 1);
     $(id+'Value').value = input.value + (id === 'angle' ? '°' : '%');
     paint();
   };
@@ -498,6 +572,35 @@ for (const id of ['raise','lower','remove','reset']) {
     paint();
   };
 }
+for (const id of ['hide','lock','copyLayer','replace']) {
+  $(id)[id === 'replace' ? 'onchange' : 'onclick'] = () => {
+    remember();
+    const item = layer();
+    if (id === 'hide') item.hidden = !item.hidden;
+    if (id === 'lock') item.locked = !item.locked;
+    if (id === 'replace') item.asset = $('replace').value;
+    if (id === 'copyLayer') {
+      page().layers.splice(++selected,0,{...item, locked:false, x:clamp(item.x+.04), y:clamp(item.y+.04)});
+    }
+    showLayers();
+    paint();
+  };
+}
+
+connect({
+  state:() => ({project, assets, specs, pages, current, revision, reviews, dirty:dirty() || needsUpgrade}),
+  api,request,download,locked,notify,showAssets,setSpecs,save,verdict,labels,
+  setReviews(items) { reviews = items; pages.forEach(updateBadge); },
+  select(index) { current = index; selected = page().layers.length-1; refresh(false); },
+  change(items,index=0) {
+    remember();
+    pages = items;
+    current = index;
+    selected = page().layers.length-1;
+    refresh();
+  },
+});
+
 new ResizeObserver(fit).observe($('stage'));
 window.addEventListener('beforeunload', e => {
   if (dirty()) { e.preventDefault(); e.returnValue = ''; }

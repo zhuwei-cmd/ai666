@@ -18,7 +18,8 @@
   <span id="state" role="status"></span>
   <button id="save">保存草稿</button>
   <button id="download">下载本页</button>
-  <button id="bundle" class="primary">导出整套 ZIP</button>
+  <button id="bundle">原尺寸 ZIP</button>
+  <button id="deliver" class="primary">平台导出 ↗</button>
 </header>
 <main>
   <aside class="assets">
@@ -27,10 +28,10 @@
       <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
       <b>＋ 上传实拍图</b><small>拖入 JPG、PNG 或 WebP</small>
     </label>
-    <div class="bar filter"><label for="kind">素材类型</label>
-      <select id="kind"><option value="hero">主图</option><option value="detail">细节</option><option value="packaging">包装</option><option value="reference">参考</option></select>
-    </div>
+    <div class="bar filter"><label for="kind">上传分类</label><select id="kind"></select></div>
+    <div class="bar filter"><select id="filter" aria-label="筛选素材"></select><button id="organize">整理编号</button></div>
     <div id="assets"></div>
+    <button id="plan" class="primary">按方案批量制图</button>
     <button id="batch">每张素材生成一页</button>
   </aside>
   <section id="center">
@@ -39,6 +40,9 @@
       <button id="redo" aria-label="重做" title="重做">↷</button>
       <strong id="pageNumber"></strong>
       <div class="spacer"></div>
+      <button id="templates">模板库</button>
+      <button id="versions">版本</button>
+      <button id="review">审图</button>
       <button id="duplicate">复制本页</button>
       <button id="removePage">删除本页</button>
     </div>
@@ -55,7 +59,7 @@
   </section>
   <aside class="controls">
     <fieldset id="settings">
-      <h2>画布</h2>
+      <div class="bar"><h2>画布</h2><select id="pageKind" aria-label="页面类型"></select></div>
       <label>出图尺寸
         <select id="size">
           <option value="1600x1600">大图 / Amazon · 1600 × 1600</option>
@@ -85,14 +89,19 @@
       <div class="bar"><h2>商品图层</h2><small id="layerCount"></small></div>
       <div id="layers"></div>
       <fieldset id="edit">
+        <div class="bar"><button id="hide">隐藏</button><button id="lock">锁定</button><button id="copyLayer">复制</button></div>
+        <fieldset id="transform">
         <div class="bar"><button id="lower">下移</button><button id="raise">上移</button><button id="remove">移除</button></div>
         <label class="check"><input id="cut" type="checkbox">去除相连的白底</label>
         <label class="check"><input id="shadow" type="checkbox">柔和投影</label>
+        <label>不透明度 <output id="opacityValue"></output><input id="opacity" type="range" min="0" max="100"></label>
         <label>缩放 <output id="scaleValue"></output><input id="scale" type="range" min="5" max="200"></label>
         <label>旋转 <output id="angleValue"></output><input id="angle" type="range" min="-180" max="180"></label>
         <label>裁掉上部 <output id="topValue"></output><input id="top" type="range" min="0" max="90"></label>
         <label>裁掉下部 <output id="bottomValue"></output><input id="bottom" type="range" min="0" max="90"></label>
+        <label>替换素材<select id="replace"></select></label>
         <button id="reset">重置图层</button>
+        </fieldset>
       </fieldset>
     </fieldset>
   </aside>
@@ -104,6 +113,12 @@
     <label>销售平台<input id="platform" maxlength="80" value="1688"></label>
     <div class="bar"><button type="button" id="cancel">取消</button><button class="primary">创建项目</button></div>
   </form>
+</dialog>
+<dialog id="panel" aria-labelledby="panelTitle">
+  <div class="bar"><h1 id="panelTitle"></h1><button id="closePanel" aria-label="关闭">✕</button></div>
+  <div id="body"></div>
+  <div id="error" role="alert" hidden></div>
+  <div id="actions" class="bar"></div>
 </dialog>
 <div id="notice" role="alert" hidden></div>
 </body>

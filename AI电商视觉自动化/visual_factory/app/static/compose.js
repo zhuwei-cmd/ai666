@@ -114,12 +114,17 @@ export async function render(project, page, thumbnail=false) {
   ctx.imageSmoothingQuality = 'high';
   const boxes = [];
   for (const layer of page.layers) {
+    if (layer.hidden || layer.opacity === 0) {
+      boxes.push(null);
+      continue;
+    }
     const image = await product(project, layer, thumbnail);
     const factor = Math.min(width / image.w, height / image.h) * layer.scale;
     const w = image.w * factor, h = image.h * factor;
     const angle = layer.angle * Math.PI / 180;
     const x = layer.x * width, y = layer.y * height;
     ctx.save();
+    ctx.globalAlpha = layer.opacity ?? 1;
     ctx.translate(x, y);
     ctx.rotate(angle);
     if (layer.shadow) {
